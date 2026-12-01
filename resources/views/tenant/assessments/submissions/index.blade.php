@@ -322,6 +322,9 @@
                                     @else
                                         <span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400">Submitted</span>
                                     @endif
+                                    @if($sub?->resubmissionRemark())
+                                        <p class="text-[10px] font-medium text-amber-600 dark:text-amber-400 mt-0.5">{{ $sub->resubmissionRemark() }}</p>
+                                    @endif
                                 </td>
 
                                 {{-- Submitted at --}}

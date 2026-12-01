@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use League\Flysystem\FilesystemException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -88,6 +89,7 @@ class AssessmentMarkingController extends Controller
                     'is_late' => (bool) $submission->is_late,
                     'submitted_at' => $submission->submitted_at?->toIso8601String(),
                     'files_count' => (int) $submission->files_count,
+                    'resubmission_count' => (int) $submission->resubmission_count,
                 ] : null,
                 'score' => $this->score($scores->get($enrolment->user_id)),
             ];
@@ -132,7 +134,14 @@ class AssessmentMarkingController extends Controller
 
         $path = $request->boolean('original') ? $file->storage_path : $file->viewablePath();
 
-        if (! $path || ! Storage::disk('uploads')->exists($path)) {
+        try {
+            $exists = $path && Storage::disk('uploads')->exists($path);
+        } catch (FilesystemException $e) {
+            report($e);
+            abort(503, 'File storage is temporarily unavailable. Try again in a few minutes.');
+        }
+
+        if (! $exists) {
             abort(404, 'This file is not stored on Lectura. Open it on the web.');
         }
 
@@ -390,6 +399,7 @@ class AssessmentMarkingController extends Controller
             'notes' => $submission->notes,
             'is_late' => (bool) $submission->is_late,
             'submitted_at' => $submission->submitted_at?->toIso8601String(),
+            'resubmission_count' => (int) $submission->resubmission_count,
             'student' => ['id' => $submission->user?->id, 'name' => $submission->user?->name],
             'files' => $submission->files->map(fn (AssessmentSubmissionFile $file) => [
                 'id' => $file->id,

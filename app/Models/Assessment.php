@@ -21,7 +21,7 @@ class Assessment extends Model
         'tenant_id', 'course_id', 'student_group_set_id', 'parent_id',
         'title', 'type', 'method',
         'weightage', 'total_marks', 'bloom_level', 'sort_order',
-        'status', 'description', 'requires_submission', 'notify_students', 'announced_at', 'due_date',
+        'status', 'description', 'requires_submission', 'notify_students', 'allow_resubmission', 'announced_at', 'due_date',
         'instruction_file_path', 'instruction_file_name',
         'answer_scheme_path', 'answer_scheme_filename',
     ];
@@ -35,6 +35,7 @@ class Assessment extends Model
         return [
             'requires_submission' => 'boolean',
             'notify_students' => 'boolean',
+            'allow_resubmission' => 'boolean',
             'announced_at' => 'datetime',
             'due_date' => 'datetime',
         ];

@@ -246,7 +246,7 @@ class StudentAssessmentController extends Controller
             }
         }
 
-        if ($submission->status === 'graded') {
+        if (! $submission->canBeReplaced($assessment)) {
             throw ValidationException::withMessages(['files' => 'Cannot modify a graded submission.']);
         }
 
@@ -257,7 +257,12 @@ class StudentAssessmentController extends Controller
         $assessment->load('course');
         $lecturer = $assessment->course->lecturer;
 
-        $this->purgeSubmissionArtifacts($submission, $lecturer);
+        if ($submission->status === 'graded') {
+            $submission->archiveFiles();
+        } else {
+            $this->purgeSubmissionArtifacts($submission, $lecturer);
+        }
+        $resubmissionCount = (int) $submission->resubmission_count + 1;
 
         $driveContext = [
             'assessment_id' => $assessment->id,
@@ -268,7 +273,9 @@ class StudentAssessmentController extends Controller
         ];
 
         $driveFolderId = $this->resolveDriveFolder($lecturer, $assessment, $user, $driveContext);
-        $isLate = $assessment->due_date && now()->isAfter($assessment->due_date);
+        $isLate = $assessment->allow_resubmission
+            ? (bool) $submission->is_late
+            : $assessment->due_date && now()->isAfter($assessment->due_date);
 
         $this->storeSubmissionFiles($request->file('files'), $paths, $submission, $lecturer, $driveFolderId, $driveContext);
 
@@ -278,6 +285,7 @@ class StudentAssessmentController extends Controller
             'submitted_at' => now(),
             'status' => 'submitted',
             'drive_folder_id' => $driveFolderId,
+            'resubmission_count' => $resubmissionCount,
         ]);
 
         // Keep every group member's mirror row in sync
@@ -290,6 +298,7 @@ class StudentAssessmentController extends Controller
                     'is_late' => $isLate,
                     'submitted_at' => now(),
                     'status' => 'submitted',
+                    'resubmission_count' => $resubmissionCount,
                 ]);
         }
 
@@ -519,7 +528,12 @@ class StudentAssessmentController extends Controller
         $acceptsSubmissions = $assessment->requires_submission && $assessment->status === 'active';
         $leaderAllowed = ! $usesGroup || ($group && $isLeader);
 
+        $canReplace = $submission !== null && $submission->canBeReplaced($assessment);
+        $reopened = $submission !== null && $assessment->allow_resubmission;
+        $remark = $submission?->resubmissionRemark();
+
         $notice = match (true) {
+            $reopened => 'Resubmission is open. '.($remark !== null ? 'You have '.lcfirst($remark).'.' : 'You have not resubmitted yet.'),
             $submission !== null && $score === null => 'Your submission is being reviewed. Marks will appear here once released.',
             $submission !== null => null,
             ! $acceptsSubmissions => 'This assessment is not currently accepting submissions.',
@@ -580,7 +594,7 @@ class StudentAssessmentController extends Controller
             'rubric' => $this->rubricPayload($assessment),
             'score' => $score ? $this->scorePayload($score, $assessment) : null,
             'can_submit' => $submission === null && $acceptsSubmissions && $leaderAllowed,
-            'can_resubmit' => $submission !== null && $submission->status !== 'graded' && $leaderAllowed,
+            'can_resubmit' => $canReplace && $leaderAllowed,
             'can_delete' => $submission !== null && $submission->status !== 'graded' && $leaderAllowed,
             'notice' => $notice,
         ];

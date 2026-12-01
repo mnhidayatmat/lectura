@@ -204,7 +204,8 @@ Field notes:
 - `has_annotations`: the lecturer drew on the file (annotated images aren't exposed by this API; link to the web if needed).
 - Flags (same rules as the web page):
   - `can_submit` = no submission yet, `requires_submission`, status `active`, and (individual OR the student is the group leader).
-  - `can_resubmit` / `can_delete` = a submission exists, it isn't `graded`, and (individual OR group leader).
+  - `can_resubmit` / `can_delete` = a submission exists, it isn't `graded`, and (individual OR group leader). When the lecturer has opened the assessment for resubmission (`allow_resubmission`), `can_resubmit` is also true for a graded submission (`can_delete` stays false) and `notice` reads "Resubmission is open. You have resubmitted N times."
+  - `submission.resubmission_count` / `submission.resubmission_remark` ("Resubmitted 2 times", null at 0) count every replace. Replacing a graded submission keeps its files (and the marked script) in `previous_files` on the server, keeps the original `is_late`, and sets the status back to `submitted`.
 - `notice` (display as an info banner, may be `null`), one of:
   - `Your submission is being reviewed. Marks will appear here once released.`
   - `This assessment is not currently accepting submissions.`

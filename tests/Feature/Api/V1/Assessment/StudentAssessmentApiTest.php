@@ -348,6 +348,59 @@ class StudentAssessmentApiTest extends ApiTestCase
             ->assertJsonValidationErrors('files');
     }
 
+    public function test_a_reopened_assessment_takes_a_resubmission_and_keeps_the_marked_script(): void
+    {
+        $assessment = $this->createAssessment(['due_date' => now()->subWeek(), 'allow_resubmission' => true]);
+
+        $submission = AssessmentSubmission::create([
+            'tenant_id' => $this->tenant->id,
+            'assessment_id' => $assessment->id,
+            'user_id' => $this->student->id,
+            'submitted_at' => now()->subWeeks(2),
+            'is_late' => false,
+            'status' => 'graded',
+        ]);
+        AssessmentSubmissionFile::create([
+            'assessment_submission_id' => $submission->id,
+            'file_name' => 'first.pdf',
+            'file_type' => 'application/pdf',
+            'file_size_bytes' => 10,
+            'storage_path' => 'assessment-submissions/first.pdf',
+            'graded_file_path' => 'assessment-submissions/first-marked.pdf',
+        ]);
+        Storage::disk('uploads')->put('assessment-submissions/first.pdf', 'pdf');
+
+        $this->actingAsApi($this->student)->getJson($this->showUrl($assessment))
+            ->assertOk()
+            ->assertJsonPath('data.can_resubmit', true)
+            ->assertJsonPath('data.can_delete', false)
+            ->assertJsonPath('data.notice', 'Resubmission is open. You have not resubmitted yet.');
+
+        foreach ([1, 2] as $round) {
+            $this->postJson($this->showUrl($assessment).'/resubmit', [
+                'files' => [UploadedFile::fake()->create("round{$round}.pdf", 10, 'application/pdf')],
+            ])->assertOk();
+        }
+
+        $this->getJson($this->showUrl($assessment))
+            ->assertJsonPath('data.submission.resubmission_count', 2)
+            ->assertJsonPath('data.submission.resubmission_remark', 'Resubmitted 2 times')
+            ->assertJsonPath('data.submission.is_late', false)
+            ->assertJsonPath('data.submission.status', 'submitted')
+            ->assertJsonPath('data.notice', 'Resubmission is open. You have resubmitted 2 times.');
+
+        $submission->refresh();
+        $this->assertSame('first.pdf', $submission->previous_files[0]['file_name']);
+        $this->assertSame('assessment-submissions/first-marked.pdf', $submission->previous_files[0]['graded_file_path']);
+        $this->assertCount(1, $submission->previous_files);
+        Storage::disk('uploads')->assertExists('assessment-submissions/first.pdf');
+
+        $assessment->update(['allow_resubmission' => false]);
+        $submission->update(['status' => 'graded']);
+
+        $this->getJson($this->showUrl($assessment))->assertJsonPath('data.can_resubmit', false);
+    }
+
     public function test_group_member_who_is_not_leader_cannot_submit(): void
     {
         $member = $this->student;

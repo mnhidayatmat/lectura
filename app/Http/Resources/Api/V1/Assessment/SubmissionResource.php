@@ -21,6 +21,8 @@ class SubmissionResource extends JsonResource
             'is_group_submission' => $this->student_group_id !== null,
             'submitted_at' => $this->submitted_at?->toIso8601String(),
             'notes' => $this->notes,
+            'resubmission_count' => (int) $this->resubmission_count,
+            'resubmission_remark' => $this->resubmissionRemark(),
             'files' => SubmissionFileResource::collection($this->whenLoaded('files')),
         ];
     }

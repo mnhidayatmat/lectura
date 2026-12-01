@@ -373,6 +373,7 @@ Custom config in `config/lectura.php` covers: tenant resolution, AI providers (C
   `$course->sections()` unfiltered. A course with no current section (a past course) keeps all of them.
   `tests/Feature/Tenant/AssessmentCurrentSemesterRosterTest.php` pins it
 - Release notice: `Assessment::booted()` calls `AssessmentAnnouncer` on every save, which sends `AssessmentPublished` (database + FCM, kind `assessment_published`) to the course's active students once (`announced_at`, claimed atomically) when an assessment with `requires_submission` and `notify_students` (default on, a checkbox on the create/edit forms) becomes `active`/`completed`. Rows already visible when the column arrived were stamped as announced
+- Resubmission: `assessments.allow_resubmission` ("Open for resubmission" on the edit form) lets students replace a graded submission on web and API. Every replace bumps `assessment_submissions.resubmission_count` (shown to students as the notice and to lecturers as "Resubmitted N times"); replacing a graded one archives its files into `previous_files` (storage objects kept), keeps `is_late`, and sets the status back to `submitted`; the released score stays until re-marked
 - Student dashboard opens with "Assessments due" (`DashboardController::dueAssessments`, next five by due date): submitted green with a check, otherwise blue → amber within 7 days → red within 48 hours. The app's Home "Coming up" uses the same rule (`deadlineTone`)
 
 ### Student Groups & Group Workspace

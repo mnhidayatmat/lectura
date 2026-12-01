@@ -181,6 +181,15 @@
                                 </span>
                             </label>
 
+                            <label class="flex items-start gap-3 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
+                                <input type="hidden" name="allow_resubmission" value="0">
+                                <input type="checkbox" name="allow_resubmission" value="1" @checked(old('allow_resubmission', $assessment->allow_resubmission)) class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                <span>
+                                    <span class="block text-sm font-medium text-slate-900 dark:text-white">Open for resubmission</span>
+                                    <span class="block text-xs text-slate-400 mt-0.5">Students can replace a graded submission. The marked script is kept on record and the number of resubmissions is shown.</span>
+                                </span>
+                            </label>
+
                             {{-- Require Group Submission --}}
                             <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
                                 <button type="button" @click="requiresGroupSubmission = !requiresGroupSubmission"

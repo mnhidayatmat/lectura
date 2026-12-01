@@ -85,6 +85,9 @@
                         @if($submission->is_late)
                             <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-100 dark:bg-red-900/20 text-red-700 dark:text-red-400 mt-1">Late submission</span>
                         @endif
+                        @if($submission->resubmissionRemark())
+                            <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 mt-1">{{ $submission->resubmissionRemark() }}</span>
+                        @endif
                     </div>
                 </div>
                 @if($submission->notes)

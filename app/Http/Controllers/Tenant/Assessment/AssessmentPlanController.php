@@ -299,6 +299,7 @@ class AssessmentPlanController extends Controller
             'clo_ids.*' => ['integer', 'exists:course_learning_outcomes,id'],
             'requires_submission' => ['nullable', 'boolean'],
             'notify_students' => ['nullable', 'boolean'],
+            'allow_resubmission' => ['nullable', 'boolean'],
             'requires_group_submission' => ['nullable', 'boolean'],
             'student_group_set_id' => ['nullable', 'exists:student_group_sets,id'],
             'due_date' => ['nullable', 'date'],
@@ -328,6 +329,7 @@ class AssessmentPlanController extends Controller
             [
                 'requires_submission' => $requiresSubmission,
                 'notify_students' => $request->boolean('notify_students', $assessment->notify_students),
+                'allow_resubmission' => $request->boolean('allow_resubmission', $assessment->allow_resubmission),
                 'student_group_set_id' => $requiresGroupSubmission ? $request->student_group_set_id : null,
             ]
         ));

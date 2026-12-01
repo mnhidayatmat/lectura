@@ -14,7 +14,11 @@ use App\Models\StudentGroupSet;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\AssessmentMarksReleased;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use League\Flysystem\UnableToCheckFileExistence;
+use Mockery;
 
 class AssessmentMarkingApiTest extends LecturerApiTestCase
 {
@@ -172,5 +176,32 @@ class AssessmentMarkingApiTest extends LecturerApiTestCase
         $otherLecturer = $this->createMember($otherTenant, 'lecturer');
         $this->actingAsApi($otherLecturer)->getJson($this->tenantApi($otherTenant, "lecturer/assessments/{$assessment->id}"))
             ->assertNotFound();
+    }
+
+    public function test_file_download_returns_503_when_storage_is_unreachable(): void
+    {
+        [$tenant, $lecturer, $course, , $student] = $this->setUpCourse();
+        $assessment = $this->assessment($course, ['requires_submission' => true]);
+        $submission = AssessmentSubmission::create([
+            'tenant_id' => $tenant->id,
+            'assessment_id' => $assessment->id,
+            'user_id' => $student->id,
+            'submitted_at' => now(),
+            'status' => 'submitted',
+        ]);
+        $file = $submission->files()->create([
+            'file_name' => 'report.pdf',
+            'file_type' => 'application/pdf',
+            'file_size_bytes' => 10,
+            'storage_path' => 'assessment_submissions/1/report.pdf',
+        ]);
+
+        $disk = Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('exists')->andThrow(UnableToCheckFileExistence::forLocation($file->storage_path));
+        Storage::set('uploads', $disk);
+
+        $this->actingAsApi($lecturer)
+            ->get($this->tenantApi($tenant, "lecturer/assessments/{$assessment->id}/submissions/{$submission->id}/files/{$file->id}"))
+            ->assertStatus(503);
     }
 }

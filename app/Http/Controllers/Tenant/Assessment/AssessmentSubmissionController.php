@@ -1209,7 +1209,7 @@ class AssessmentSubmissionController extends Controller
                 ->firstOrFail();
         }
 
-        if ($submission->status === 'graded') {
+        if (! $submission->canBeReplaced($assessment)) {
             return back()->withErrors(['files' => 'Cannot modify a graded submission.']);
         }
 
@@ -1227,7 +1227,12 @@ class AssessmentSubmissionController extends Controller
         $assessment->load('course');
         $lecturer = $assessment->course->lecturer;
 
-        $this->purgeSubmissionArtifacts($submission, $lecturer);
+        if ($submission->status === 'graded') {
+            $submission->archiveFiles();
+        } else {
+            $this->purgeSubmissionArtifacts($submission, $lecturer);
+        }
+        $resubmissionCount = (int) $submission->resubmission_count + 1;
 
         // Build new Drive folder structure
         $driveFolderId = null;
@@ -1284,7 +1289,9 @@ class AssessmentSubmissionController extends Controller
         }
 
         // Upload new files
-        $isLate = $assessment->due_date && now()->isAfter($assessment->due_date);
+        $isLate = $assessment->allow_resubmission
+            ? (bool) $submission->is_late
+            : $assessment->due_date && now()->isAfter($assessment->due_date);
 
         foreach ($request->file('files') as $key => $file) {
             $path = $paths[$key];
@@ -1334,6 +1341,7 @@ class AssessmentSubmissionController extends Controller
             'submitted_at' => now(),
             'status' => 'submitted',
             'drive_folder_id' => $driveFolderId,
+            'resubmission_count' => $resubmissionCount,
         ]);
 
         // Keep every group member's mirror row in sync so timestamps and
@@ -1347,6 +1355,7 @@ class AssessmentSubmissionController extends Controller
                     'is_late' => $isLate,
                     'submitted_at' => now(),
                     'status' => 'submitted',
+                    'resubmission_count' => $resubmissionCount,
                 ]);
         }
 

@@ -299,7 +299,14 @@
                     <div class="text-xs text-slate-500 dark:text-slate-400 mb-3">
                         Submitted {{ $submission->submitted_at->format('d M Y, H:i') }}
                         @if($submission->is_late) <span class="text-red-500 font-medium ml-1">(Late)</span> @endif
+                        @if($submission->resubmissionRemark()) <span class="text-amber-600 dark:text-amber-400 font-medium ml-1">· {{ $submission->resubmissionRemark() }}</span> @endif
                     </div>
+
+                    @if($assessment->allow_resubmission)
+                        <div class="mb-3 p-3 rounded-xl bg-indigo-50 dark:bg-indigo-900/20 text-xs text-indigo-700 dark:text-indigo-300">
+                            Resubmission is open. {{ $submission->resubmissionRemark() ? 'You have '.lcfirst($submission->resubmissionRemark()).'.' : 'You have not resubmitted yet.' }}
+                        </div>
+                    @endif
 
                     @if($submission->notes)
                         <p class="text-sm text-slate-600 dark:text-slate-300 mb-3">{{ $submission->notes }}</p>
@@ -330,21 +337,23 @@
                         </div>
                     @endif
 
-                    {{-- Action Buttons (only if not graded) --}}
-                    @if($submission->status !== 'graded')
+                    {{-- Action Buttons (only if not graded, unless resubmission is open) --}}
+                    @if($submission->canBeReplaced($assessment))
                         <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700 flex gap-2">
                             <button @click="showReupload = !showReupload" class="flex-1 px-3 py-2 rounded-lg border border-indigo-300 dark:border-indigo-700 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-sm font-medium transition">
                                 Replace Files
                             </button>
+                            @if($submission->status !== 'graded')
                             <button @click="showDeleteConfirm = true" class="flex-1 px-3 py-2 rounded-lg border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 text-sm font-medium transition">
                                 Delete Submission
                             </button>
+                            @endif
                         </div>
                     @endif
                 </div>
 
             {{-- Re-upload Form Panel --}}
-            @if($submission->status !== 'graded')
+            @if($submission->canBeReplaced($assessment))
                 <div x-show="showReupload" x-transition class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6">
                     <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-4">Replace Files</h3>
 
