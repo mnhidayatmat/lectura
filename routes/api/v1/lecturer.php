@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\Lecturer\MaterialController;
 use App\Http\Controllers\Api\V1\Lecturer\PortfolioController;
 use App\Http\Controllers\Api\V1\Lecturer\QuizHostController;
 use App\Http\Controllers\Api\V1\Lecturer\SectionController;
+use App\Http\Controllers\Api\V1\Lecturer\TenderController;
 use App\Http\Controllers\Api\V1\Lecturer\WatchController;
 use App\Http\Controllers\Api\V1\Lecturer\WheelController;
 use Illuminate\Support\Facades\Route;
@@ -135,4 +136,9 @@ Route::prefix('lecturer')->name('lecturer.')->group(function () {
     Route::post('/quizzes/{quiz}/next', [QuizHostController::class, 'next'])->name('quizzes.next');
     Route::post('/quizzes/{quiz}/end', [QuizHostController::class, 'end'])->name('quizzes.end');
     Route::post('/quizzes/{quiz}/replay', [QuizHostController::class, 'replay'])->name('quizzes.replay');
+
+    // Tender game: follow sessions and choose each winner
+    Route::get('/tender', [TenderController::class, 'index'])->name('tender.index');
+    Route::get('/tender/sessions/{session}', [TenderController::class, 'show'])->whereNumber('session')->name('tender.sessions.show');
+    Route::post('/tender/sessions/{session}/winner', [TenderController::class, 'decideWinner'])->whereNumber('session')->name('tender.sessions.winner');
 });

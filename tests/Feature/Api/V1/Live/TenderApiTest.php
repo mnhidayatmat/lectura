@@ -343,6 +343,57 @@ class TenderApiTest extends ApiTestCase
         $this->decide($session, 'A');
     }
 
+    public function test_the_lecturer_follows_the_session_and_chooses_the_winner_in_the_app(): void
+    {
+        $session = $this->startS1();
+        $high = ['intro' => [4, 2], 'plant_3d' => [4, 2], 'compliance' => [4, 2], 'change_order' => [4, 2], 'defence' => [4, 2]];
+        $this->judgeScores($this->students['A'][2][0], $session, $high);
+
+        $lecturerApi = fn (string $path) => $this->tenantApi($this->tenant, 'lecturer/tender'.$path);
+
+        $this->actingAsApi($this->lecturer)->getJson($lecturerApi(''))
+            ->assertOk()
+            ->assertJsonPath('data.0.title', 'Project TERATAI')
+            ->assertJsonPath('data.0.sessions.0.code', 'S1')
+            ->assertJsonPath('data.0.sessions.0.status', 'scoring')
+            ->assertJsonPath('data.0.sessions.0.needs_decision', false);
+
+        // While a card is out there is no sheet and nothing to decide.
+        $this->getJson($lecturerApi("/sessions/{$session->id}"))
+            ->assertOk()
+            ->assertJsonPath('data.sheet', null)
+            ->assertJsonPath('data.can_decide', false)
+            ->assertJsonPath('data.judges.0.submitted', true)
+            ->assertJsonPath('data.judges.1.submitted', false);
+        $this->postJson($lecturerApi("/sessions/{$session->id}/winner"), ['winner' => 'B'])->assertStatus(422);
+
+        $this->judgeScores($this->students['B'][2][0], $session, $high);
+
+        $this->actingAsApi($this->lecturer)->getJson($lecturerApi(''))
+            ->assertJsonPath('data.0.sessions.0.needs_decision', true);
+        $this->getJson($lecturerApi("/sessions/{$session->id}"))
+            ->assertJsonPath('data.can_decide', true)
+            ->assertJsonPath('data.sheet.winner', 'A')
+            ->assertJsonPath('data.rules.judge_slots', ['1' => 'A', '2' => 'B']);
+
+        // The lecturer overrules the marks.
+        $this->postJson($lecturerApi("/sessions/{$session->id}/winner"), ['winner' => 'B'])
+            ->assertOk()
+            ->assertJsonPath('message', 'Company B is your winner. The Leader can announce it now.')
+            ->assertJsonPath('data.decided_winner', 'B');
+
+        $this->actingAsApi($this->leader)->getJson($this->url("sessions/{$session->id}"))
+            ->assertJsonPath('data.leader.decided_winner', 'B');
+
+        // Students and lecturers of other courses are kept out.
+        $this->actingAsApi($this->students['A'][1][1])->getJson($lecturerApi(''))->assertForbidden();
+        $other = $this->createMember($this->tenant, 'lecturer');
+        $this->actingAsApi($other)->getJson($lecturerApi(''))->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($lecturerApi("/sessions/{$session->id}"))->assertForbidden();
+        $this->postJson($lecturerApi("/sessions/{$session->id}/winner"), ['winner' => 'A'])->assertForbidden();
+        $this->assertSame('B', $session->fresh()->decided_winner);
+    }
+
     public function test_the_compliance_slide_breaks_a_tie_first(): void
     {
         $session = $this->startS1();

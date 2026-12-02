@@ -1250,6 +1250,47 @@ Each returns `{"message": …, "data": {Quiz summary + board}}`.
 The app closes a question itself when the countdown reaches 0 or every participant has answered or
 left (as the web board does), always sending `session_question_id`.
 
+## Tender game (winner)
+
+More → Tender game. The lecturer follows each session of the tender games in the courses they teach
+(course owner, section lecturer or admin) and chooses its winner, as on the web session page. The Judges'
+compile sheet is advice; the student Leader announces the lecturer's choice (`live.md` → Piping Design
+Tender). Roster, Judges, review and appeals stay on the web.
+
+### GET `lecturer/tender`
+
+```json
+{"data": [{"id": 4, "title": "Project Ophir", "ruleset": "ophir",
+  "course": {"id": 12, "code": "BTG2663", "title": "…"},
+  "companies": [{"key": "A", "name": "Lautan Emas", "wins": 1}, {"key": "B", "name": "Bayu Timur", "wins": 0}],
+  "sessions": [{"id": 31, "code": "S1", "label": "Session 1", "week": 5, "status": "compiled",
+                "winner": null, "decided_winner": null, "needs_decision": true}, …]}]}
+```
+
+Newest game first. `winner` is set once announced; `decided_winner` (my choice) and `needs_decision` only
+while `compiled`.
+
+### GET `lecturer/tender/sessions/{session}`
+
+```json
+{"data": {"id": 31, "game_id": 4, "game_title": "Project Ophir", "course": {"id": 12, "code": "BTG2663"},
+  "code": "S1", "label": "Session 1", "week": 5, "status": "compiled",
+  "rules": {"key": "ophir", "judge_slots": {"1": "A", "2": "B"}, "flag_rule": "…", …},
+  "companies": {"A": "Lautan Emas", "B": "Bayu Timur"},
+  "judges": [{"id": 1, "slot": 1, "name": "…", "company": "A", "guest": false, "declared": true,
+              "submitted": true, "reconciled": false, "from_paper": false}],
+  "sheet": Sheet | null, "decided_winner": "B" | null, "can_decide": true,
+  "winner": null, "tie_break": null, "announced_at": null}}
+```
+
+`sheet` (`live.md` → Sheet) from `compiled` on; after the announcement it is the snapshot. `can_decide` is
+true only while `compiled` (not during `reconcile`). Judge names are shown to the lecturer, as on the web.
+
+### POST `lecturer/tender/sessions/{session}/winner`
+
+`{winner: "A"|"B"}` → `{message, data: Session}`. May follow or overrule the marks and be changed until the
+Leader announces. 422 outside `compiled`; 403 for a course I do not teach or a student.
+
 ## Differences from the web app (intentional)
 
 - Section endpoints (show, toggle, add/remove student) now check course **and** section access; the web SectionController had no authorization.
