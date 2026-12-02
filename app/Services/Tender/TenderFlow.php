@@ -35,6 +35,9 @@ class TenderFlow
 
     public const MIN_GROUP = 2;
 
+    /** Changed marks void the lecturer's choice of winner. */
+    private const NO_DECISION = ['decided_winner' => null, 'decided_by' => null, 'decided_at' => null];
+
     public function __construct(private readonly TenderCompiler $compiler) {}
 
     public function createGame(array $attributes): TenderGame
@@ -333,6 +336,7 @@ class TenderFlow
             'status' => 'reconcile',
             'reconcile_started_at' => now(),
             'reconcile_criteria' => $this->compiler->reconcilable($sheet),
+            ...self::NO_DECISION,
         ]);
 
         return $session;
@@ -363,29 +367,52 @@ class TenderFlow
 
     // ── Announcement ────────────────────────────────────────────────
 
+    /**
+     * The lecturer chooses the winner once the sheet is compiled. The Judges' marks
+     * are advice: the choice may follow them or overrule them, and the Leader only
+     * announces it.
+     */
+    public function decideWinner(TenderSession $session, User $lecturer, string $company): TenderSession
+    {
+        $this->expectStatus($session, ['compiled'], 'Choose the winner once the cards are compiled and any reconcile round is over.');
+
+        if (! in_array($company, TenderGame::COMPANIES, true)) {
+            throw new TenderRuleException('Choose Company A or Company B.');
+        }
+
+        $session->update([
+            'decided_winner' => $company,
+            'decided_by' => $lecturer->id,
+            'decided_at' => now(),
+        ]);
+
+        return $session;
+    }
+
+    /**
+     * The Leader announces the lecturer's choice. The sheet's tie-break is kept when
+     * the choice matches the marks; otherwise the result says the lecturer decided.
+     * The sudden-death argument is accepted from older apps and ignored.
+     */
     public function announce(TenderSession $session, ?string $suddenDeathWinner = null): TenderSession
     {
         $this->expectStatus($session, ['compiled'], 'Announce once the sheet is compiled.');
 
-        $sheet = $this->compiler->compile($session);
-        $winner = $sheet['winner'];
-        $tieBreak = $sheet['tie_break'];
-
-        if ($winner === null) {
-            if (! in_array($suddenDeathWinner, TenderGame::COMPANIES, true)) {
-                throw new TenderRuleException('The marks and every tie-break are level: record the winner of the sudden-death question.');
-            }
-            $winner = $suddenDeathWinner;
-            $tieBreak = 'sudden_death';
+        if (! $session->decided_winner) {
+            throw new TenderRuleException('Your lecturer decides the winner. Announce once they have chosen.');
         }
 
-        DB::transaction(function () use ($session, $sheet, $winner, $tieBreak, $suddenDeathWinner) {
+        $sheet = $this->compiler->compile($session);
+        $winner = $session->decided_winner;
+        $tieBreak = $sheet['winner'] === $winner ? $sheet['tie_break'] : 'lecturer';
+
+        DB::transaction(function () use ($session, $sheet, $winner, $tieBreak) {
             $session->update([
                 'status' => 'announced',
                 'announced_at' => now(),
                 'winner' => $winner,
                 'tie_break' => $tieBreak,
-                'sudden_death_winner' => $tieBreak === 'sudden_death' ? $suddenDeathWinner : null,
+                'sudden_death_winner' => null,
                 'result' => $sheet,
                 'review_status' => null,
                 'review_comment' => null,
@@ -645,6 +672,7 @@ class TenderFlow
                 'reconciled_at' => null,
                 'review_status' => null,
                 'reviewed_at' => null,
+                ...self::NO_DECISION,
             ]);
         });
 

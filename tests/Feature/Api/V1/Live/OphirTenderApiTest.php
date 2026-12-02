@@ -58,6 +58,14 @@ class OphirTenderApiTest extends ApiTestCase
         }
     }
 
+    /** The lecturer's choice; without a company it follows the compiled sheet. */
+    private function decide(TenderSession $session, ?string $winner = null): void
+    {
+        $flow = app(TenderFlow::class);
+        $session = $session->fresh();
+        $flow->decideWinner($session, $this->leader, $winner ?? $flow->sheet($session)['winner']);
+    }
+
     private function url(string $path): string
     {
         return $this->tenantApi($this->tenant, 'live/tender/'.ltrim($path, '/'));
@@ -161,6 +169,7 @@ class OphirTenderApiTest extends ApiTestCase
         $this->card($this->students['A'][1], $session, $equalTotals);
         $this->card($this->students['B'][1], $session, $equalTotals);
 
+        $this->decide($session);
         $this->actingAsApi($this->leader)->postJson($this->url("sessions/{$session->id}/announce"))
             ->assertOk()
             ->assertJsonPath('data.result.winner', 'A')
@@ -172,6 +181,7 @@ class OphirTenderApiTest extends ApiTestCase
         $session = $this->start();
         $this->card($this->students['A'][1], $session, ['technical' => [10, 20]]);
         $this->card($this->students['B'][1], $session, ['technical' => [10, 20]]);
+        $this->decide($session);
         $this->actingAsApi($this->leader)->postJson($this->url("sessions/{$session->id}/announce"))->assertJsonPath('data.result.winner', 'B');
 
         $md = $this->students['A'][0];
@@ -199,6 +209,7 @@ class OphirTenderApiTest extends ApiTestCase
         $session = $this->start();
         $this->card($this->students['A'][1], $session, ['technical' => [20, 10]]);
         $this->card($this->students['B'][1], $session, ['technical' => [20, 10]]);
+        $this->decide($session);
         $this->actingAsApi($this->leader)->postJson($this->url("sessions/{$session->id}/announce"))->assertJsonPath('data.result.winner', 'A');
 
         $this->actingAsApi($this->students['B'][0])

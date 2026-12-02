@@ -202,6 +202,16 @@ class TenderGameController extends Controller
         return back()->with('success', $data['decision'] === 'approved' ? __('tender.approved') : __('tender.queried'));
     }
 
+    public function decideWinner(Request $request, string $tenantSlug, Course $course, TenderGame $game, TenderSession $session): RedirectResponse
+    {
+        $this->authorizeSession($course, $game, $session);
+        $data = $request->validate(['winner' => ['required', Rule::in(TenderGame::COMPANIES)]]);
+
+        $this->flow->decideWinner($session, $request->user(), $data['winner']);
+
+        return back()->with('success', __('tender.winner_decided', ['company' => $game->companyName($data['winner'])]));
+    }
+
     public function unlock(string $tenantSlug, Course $course, TenderGame $game, TenderSession $session, TenderJudge $judge): RedirectResponse
     {
         $this->authorizeJudge($course, $game, $session, $judge);

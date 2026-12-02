@@ -210,6 +210,8 @@ class TenderPresenter
             'judges' => $this->judgesProgress($session),
             'eligible_judges' => $eligible ?: null,
             'sheet' => $sheet,
+            // The lecturer's choice, which the Leader announces; the sheet's winner is only advice.
+            'decided_winner' => $session->status === 'compiled' ? $session->decided_winner : null,
             'reconcilable' => $session->status === 'compiled' && ! $session->reconcile_started_at && $sheet
                 ? $this->compiler->reconcilable($sheet) : [],
             'can_reconcile' => $session->status === 'compiled' && ! $session->reconcile_started_at && ($sheet['flag_count'] ?? 0) > 0,

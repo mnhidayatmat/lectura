@@ -17,7 +17,7 @@ class TenderSession extends Model
     protected $fillable = [
         'tender_game_id', 'code', 'week', 'sort_order', 'status', 'first_company',
         'change_order_note', 'scoring_started_at', 'reconcile_started_at', 'reconcile_criteria', 'reconciled_at',
-        'announced_at', 'winner', 'tie_break', 'sudden_death_winner', 'result', 'review_status',
+        'announced_at', 'winner', 'decided_winner', 'decided_by', 'decided_at', 'tie_break', 'sudden_death_winner', 'result', 'review_status',
         'review_comment', 'reviewed_by', 'reviewed_at',
     ];
 
@@ -30,6 +30,7 @@ class TenderSession extends Model
             'reconcile_criteria' => 'array',
             'reconciled_at' => 'datetime',
             'announced_at' => 'datetime',
+            'decided_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'result' => 'array',
         ];

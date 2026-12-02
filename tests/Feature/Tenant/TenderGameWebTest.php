@@ -87,6 +87,17 @@ class TenderGameWebTest extends ApiTestCase
 
     private function scoreAndAnnounce(TenderSession $session, array $people): void
     {
+        $this->scoreUntilCompiled($session, $people);
+
+        $flow = app(TenderFlow::class);
+        app()->instance('current_tenant', $this->tenant);
+        $flow->decideWinner($session->fresh(), $this->lecturer, 'A');
+        $flow->announce($session->fresh());
+        app()->forgetInstance('current_tenant');
+    }
+
+    private function scoreUntilCompiled(TenderSession $session, array $people): void
+    {
         $flow = app(TenderFlow::class);
         app()->instance('current_tenant', $this->tenant);
         $flow->setup($session, ['first_company' => 'A']);
@@ -105,7 +116,6 @@ class TenderGameWebTest extends ApiTestCase
             $flow->submit($judge->fresh());
         }
 
-        $flow->announce($session->fresh());
         app()->forgetInstance('current_tenant');
     }
 
@@ -200,6 +210,24 @@ class TenderGameWebTest extends ApiTestCase
         $this->assertStringContainsString('Introduction and Scope', $csv);
         $this->assertStringContainsString('Company (every member)', $csv);
         $this->assertStringContainsString('Alpha Piping', $csv);
+    }
+
+    public function test_the_lecturer_chooses_the_winner_on_the_session_page(): void
+    {
+        $game = $this->game();
+        $session = $game->sessions()->where('code', 'S1')->first();
+        $people = $this->roster($game);
+        $this->scoreUntilCompiled($session, $people);
+
+        $page = $this->base("/{$game->id}/sessions/{$session->id}");
+        $this->actingAs($this->lecturer)->get($page)->assertOk()->assertSee('Your decision');
+        $this->actingAs($this->lecturer)->from($page)->post($page.'/winner', ['winner' => 'B'])->assertRedirect($page);
+
+        $session->refresh();
+        $this->assertSame('B', $session->decided_winner);
+        $this->assertSame($this->lecturer->id, $session->decided_by);
+
+        $this->actingAs($people['a'][1])->post($page.'/winner', ['winner' => 'A'])->assertForbidden();
     }
 
     public function test_a_query_needs_a_comment_and_unlocking_a_card_reopens_scoring(): void

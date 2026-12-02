@@ -679,7 +679,7 @@ marked. `ophir` (BTG2663 Ophir Offshore Tender) differs in:
   criterion's maximum, sent in `level_a`/`level_b`. Each criterion carries `max_level` and `bands`
   (`[{label: Excellent|Good|Fair|Poor, min, max}]`, best first). A company's mark is the average of the
   Judges' marks; a row is flagged when the highest and lowest Judge differ by 20% of the criterion or more;
-  Judge totals more than 10 apart (highest to lowest) flag as in Piping. Tie-break: `compliance`, `defence`, `technical`, then sudden death.
+  Judge totals more than 10 apart (highest to lowest) flag as in Piping. Tie-break on the sheet: `compliance`, `defence`, `technical`; the lecturer decides the winner either way.
 - **Judges:** four slots, two per company: `rules.judge_slots` is `{"1": "A", "2": "B", "3": "A", "4": "B"}`
   (Piping sends `{"1": "A", "2": "B"}`). A student holds one slot only, so a student judging one slot is left
   out of the other slots' `eligible_judges`. Scoring compiles once every assigned Judge has submitted.
@@ -699,7 +699,7 @@ marked. `ophir` (BTG2663 Ophir Offshore Tender) differs in:
 | POST | `live/tender/sessions/{session}/start` | Leader | setup → scoring |
 | POST | `live/tender/sessions/{session}/reconcile` | Leader | compiled → reconcile (once, only with flags) |
 | POST | `live/tender/sessions/{session}/reconcile/end` | Leader | reconcile → compiled (when the 2 minutes are up) |
-| POST | `live/tender/sessions/{session}/announce` | Leader | compiled → announced; `{sudden_death_winner: "A"|"B"}` only when everything is level |
+| POST | `live/tender/sessions/{session}/announce` | Leader | compiled → announced, with the winner the lecturer chose (`leader.decided_winner`); 422 until the lecturer has chosen. `sudden_death_winner` is accepted from older builds and ignored |
 | POST | `live/tender/sessions/{session}/hires` | Leader | `{company, kind: hire|hire_back|pass, consultant_id?}` |
 | POST | `live/tender/sessions/{session}/judges/{judge}/paper` | Leader | Multipart: `scores` (JSON string, Card rows), `pitches` (JSON string), `photo` (image) — a paper card copied in, submitted at once |
 | POST | `live/tender/sessions/{session}/declare` | Judge | `{conflict: bool}` — `false` confirms the declaration; `true` frees the slot for a substitute |
@@ -721,6 +721,12 @@ for this session."`.
 `scoring` → `compiled` itself. `review_status` (`null`, `approved`, `queried`) is the lecturer's decision and
 sits beside the status; when the lecturer unlocks a card the session goes back to `scoring` and the Leader
 announces again.
+
+The lecturer decides every session's winner (both rulesets). The Judges score and write their evidence; the
+sheet's `winner` and `tie_break` are only advice. While the session is `compiled` the lecturer chooses a company
+on the web (they may follow the marks or overrule them, and change it until the announcement); the Leader's
+announce publishes that choice. A reconcile round or an unlocked card clears it, so the lecturer chooses
+again on the new sheet. There is no sudden death any more.
 
 ### GameSummary
 
@@ -769,14 +775,17 @@ winner, totals: {A, B} | null, review_status, my_task}]` where `my_task` is `jud
 - `criteria` are only the rows scored this session (Student Guide, Section 6); `min_level` is `0` only for
   `compliance` (no slide). Keys: `intro`, `plant_3d`, `layout`, `pid_iso`, `software`, `analysis`,
   `fabrication`, `compliance`, `change_order`, `defence`.
-- `result` once announced: `{winner, tie_break: null|"compliance"|"defence"|"change_order"|"sudden_death",
-  totals: {A, B}, appeal_deadline}`. Appeals are open until `appeal_deadline` (noon, institution time, the next day).
+- `result` once announced: `{winner, tie_break: null|"compliance"|"defence"|"change_order"|"technical"|"lecturer"|"sudden_death",
+  totals: {A, B}, appeal_deadline}`. `tie_break` is the sheet's when the lecturer's choice matches the marks,
+  `lecturer` when it overrules them or the marks are level; `sudden_death` appears only on sessions announced
+  before the lecturer decided. Appeals are open until `appeal_deadline` (noon, institution time, the next day).
 - `my_judge` (when I hold a slot): `{id, slot, company, declared, submitted, reconciled, from_paper,
   scores: [CardRow + level_a_after, level_b_after], pitches: [Pitch], reconcile_criteria: [key]}`. It never
   contains the other Judge's levels. `reconcile_criteria` lists the rows I may change during `reconcile`.
 - `leader` (Leader/deputy only): `{judges: [{id, slot, name, company, guest, declared, submitted, reconciled,
   from_paper}], eligible_judges: {"1": [{user_id, name, group_no, judged_before}], "2": […], … one per judge slot} | null (setup and
-  scoring), sheet: Sheet | null (from compiled on), reconcilable: [key], can_reconcile, pitch_ranking:
+  scoring), sheet: Sheet | null (from compiled on), decided_winner: "A"|"B"|null (the lecturer's choice, sent
+while `compiled`; announce is refused while null), reconcilable: [key], can_reconcile, pitch_ranking:
   [{user_id, name, total}], retrenchment: {company, status: pending|named|at_floor} | null, hires: [{kind,
   company, user_id, name}], company_sizes: {A, B}}`. `rules.judge_slots` names each slot's company (Piping: slot 1 A, slot 2 B); eligible
   students are sorted by how often they have judged. The retrenched student's name is never in this object.

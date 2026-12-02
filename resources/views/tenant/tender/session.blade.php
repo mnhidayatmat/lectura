@@ -265,10 +265,29 @@
                         @if($session->status === 'announced')
                             <p><span class="font-semibold">{{ __('tender.winner') }}</span> {{ $game->companyName($session->winner) }}
                                 @if($session->tie_break) · {{ __('tender.tie_break_'.$session->tie_break) }} @endif</p>
-                        @elseif($sheet['winner'])
-                            <p>{{ __('tender.leading', ['company' => $game->companyName($sheet['winner'])]) }}</p>
                         @else
-                            <p>{{ __('tender.sudden_death_needed') }}</p>
+                            <p>{{ $sheet['winner'] ? __('tender.marks_favour', ['company' => $game->companyName($sheet['winner'])]) : __('tender.marks_level') }}</p>
+                            @if($session->status === 'compiled')
+                                <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                                    <p class="font-semibold text-slate-900">{{ __('tender.decide_winner') }}</p>
+                                    <p class="text-xs text-slate-500 mb-2">
+                                        {{ $session->decided_winner ? __('tender.decided_hint', ['company' => $game->companyName($session->decided_winner)]) : __('tender.decide_hint') }}
+                                    </p>
+                                    <div class="flex flex-wrap gap-2">
+                                        @foreach(['A', 'B'] as $c)
+                                            <form method="POST" action="{{ route('tenant.tender.winner', [$tenantSlug, $course, $game, $session]) }}">
+                                                @csrf
+                                                <input type="hidden" name="winner" value="{{ $c }}">
+                                                <button class="px-4 py-2 text-sm font-medium rounded-xl {{ $session->decided_winner === $c ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50' }}">
+                                                    {{ __('tender.company_wins', ['company' => $game->companyName($c)]) }}
+                                                </button>
+                                            </form>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @else
+                                <p class="text-xs text-slate-500">{{ __('tender.decide_after_reconcile') }}</p>
+                            @endif
                         @endif
                     </div>
                 </div>

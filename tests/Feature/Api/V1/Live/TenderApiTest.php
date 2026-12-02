@@ -10,6 +10,7 @@ use App\Models\TenderGame;
 use App\Models\TenderSession;
 use App\Models\User;
 use App\Services\Tender\TenderFlow;
+use App\Services\Tender\TenderRuleException;
 use Tests\Feature\Api\V1\ApiTestCase;
 
 class TenderApiTest extends ApiTestCase
@@ -69,6 +70,14 @@ class TenderApiTest extends ApiTestCase
     private function s1(): TenderSession
     {
         return $this->game->sessions()->where('code', 'S1')->first();
+    }
+
+    /** The lecturer's choice; without a company it follows the compiled sheet. */
+    private function decide(TenderSession $session, ?string $winner = null): void
+    {
+        $flow = app(TenderFlow::class);
+        $session = $session->fresh();
+        $flow->decideWinner($session, $this->lecturer, $winner ?? $flow->sheet($session)['winner']);
     }
 
     private function url(string $path): string
@@ -140,6 +149,7 @@ class TenderApiTest extends ApiTestCase
         $this->assertEqualsWithDelta(68.13, $response->json('data.leader.sheet.totals.B'), 0.01);
         $this->assertSame(0, $response->json('data.leader.sheet.flag_count'));
 
+        $this->decide($session);
         $this->postJson($this->url("sessions/{$session->id}/announce"))
             ->assertOk()
             ->assertJsonPath('data.status', 'announced')
@@ -278,19 +288,59 @@ class TenderApiTest extends ApiTestCase
         $this->postJson($this->url("sessions/{$session->id}/reconcile"))->assertStatus(422);
     }
 
-    public function test_level_marks_go_to_the_tie_break_and_then_sudden_death(): void
+    public function test_the_leader_announces_only_after_the_lecturer_decides_and_level_marks_need_no_sudden_death(): void
     {
         $session = $this->startS1();
         $same = ['intro' => [3, 3], 'plant_3d' => [3, 3], 'compliance' => [3, 3], 'change_order' => [3, 3], 'defence' => [3, 3]];
         $this->judgeScores($this->students['A'][2][0], $session, $same);
         $this->judgeScores($this->students['B'][2][0], $session, $same);
 
-        $this->actingAsApi($this->leader)->postJson($this->url("sessions/{$session->id}/announce"))
-            ->assertStatus(422);
-        $this->postJson($this->url("sessions/{$session->id}/announce"), ['sudden_death_winner' => 'B'])
+        $this->actingAsApi($this->leader)->postJson($this->url("sessions/{$session->id}/announce"), ['sudden_death_winner' => 'A'])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Your lecturer decides the winner. Announce once they have chosen.');
+
+        $this->decide($session, 'B');
+        $this->getJson($this->url("sessions/{$session->id}"))->assertJsonPath('data.leader.decided_winner', 'B');
+        $this->postJson($this->url("sessions/{$session->id}/announce"), ['sudden_death_winner' => 'A'])
             ->assertOk()
             ->assertJsonPath('data.result.winner', 'B')
-            ->assertJsonPath('data.result.tie_break', 'sudden_death');
+            ->assertJsonPath('data.result.tie_break', 'lecturer');
+    }
+
+    public function test_the_lecturer_overrules_the_judges_marks(): void
+    {
+        $session = $this->startS1();
+        $high = ['intro' => [4, 2], 'plant_3d' => [4, 2], 'compliance' => [4, 2], 'change_order' => [4, 2], 'defence' => [4, 2]];
+        $this->judgeScores($this->students['A'][2][0], $session, $high);
+        $this->judgeScores($this->students['B'][2][0], $session, $high);
+
+        $this->decide($session, 'B');
+        $this->actingAsApi($this->leader)->postJson($this->url("sessions/{$session->id}/announce"))
+            ->assertOk()
+            ->assertJsonPath('data.result.winner', 'B')
+            ->assertJsonPath('data.result.tie_break', 'lecturer');
+
+        // The loser by the lecturer's decision retrenches, whatever the marks said.
+        $this->actingAsApi($this->students['A'][1][0])->getJson($this->url("sessions/{$session->id}"))
+            ->assertJsonPath('data.retrenchment_task.company', 'A');
+    }
+
+    public function test_a_reconcile_round_clears_the_lecturers_decision(): void
+    {
+        $session = $this->startS1();
+        $this->judgeScores($this->students['A'][2][0], $session, [
+            'intro' => [4, 3], 'plant_3d' => [3, 3], 'compliance' => [3, 3], 'change_order' => [3, 3], 'defence' => [3, 3],
+        ]);
+        $this->judgeScores($this->students['B'][2][0], $session, [
+            'intro' => [2, 3], 'plant_3d' => [3, 3], 'compliance' => [3, 3], 'change_order' => [3, 3], 'defence' => [3, 3],
+        ]);
+
+        $this->decide($session, 'A');
+        $this->actingAsApi($this->leader)->postJson($this->url("sessions/{$session->id}/reconcile"))->assertOk();
+        $this->assertNull($session->fresh()->decided_winner);
+
+        $this->expectException(TenderRuleException::class);
+        $this->decide($session, 'A');
     }
 
     public function test_the_compliance_slide_breaks_a_tie_first(): void
@@ -304,6 +354,7 @@ class TenderApiTest extends ApiTestCase
             'intro' => [3, 3], 'plant_3d' => [3, 3], 'compliance' => [3, 3], 'change_order' => [3, 3], 'defence' => [3, 3],
         ]);
 
+        $this->decide($session);
         $this->actingAsApi($this->leader)->postJson($this->url("sessions/{$session->id}/announce"))
             ->assertOk()
             ->assertJsonPath('data.result.winner', 'A')
@@ -316,6 +367,7 @@ class TenderApiTest extends ApiTestCase
         $low = ['intro' => [2, 4], 'plant_3d' => [2, 4], 'compliance' => [2, 4], 'change_order' => [2, 4], 'defence' => [2, 4]];
         $this->judgeScores($this->students['A'][2][0], $session, $low);
         $this->judgeScores($this->students['B'][2][0], $session, $low);
+        $this->decide($session);
         $this->actingAsApi($this->leader)->postJson($this->url("sessions/{$session->id}/announce"))->assertJsonPath('data.result.winner', 'B');
 
         $md = $this->students['A'][1][0];
@@ -357,6 +409,7 @@ class TenderApiTest extends ApiTestCase
         $low = ['intro' => [2, 4], 'plant_3d' => [2, 4], 'compliance' => [2, 4], 'change_order' => [2, 4], 'defence' => [2, 4]];
         $this->judgeScores($this->students['A'][2][0], $session, $low);
         $this->judgeScores($this->students['B'][2][0], $session, $low);
+        $this->decide($session);
         $this->actingAsApi($this->leader)->postJson($this->url("sessions/{$session->id}/announce"))->assertOk();
 
         $eligible = $this->actingAsApi($this->students['A'][1][0])->getJson($this->url("sessions/{$session->id}"))
@@ -379,6 +432,7 @@ class TenderApiTest extends ApiTestCase
         $this->judgeScores($this->students['A'][2][0], $session, $low);
         $this->judgeScores($this->students['B'][2][0], $session, $low);
 
+        $this->decide($session);
         $this->actingAsApi($this->leader)->postJson($this->url("sessions/{$session->id}/announce"))
             ->assertJsonPath('data.leader.retrenchment.status', 'at_floor');
     }
@@ -393,6 +447,7 @@ class TenderApiTest extends ApiTestCase
         $high = ['intro' => [4, 2], 'plant_3d' => [4, 2], 'compliance' => [4, 2], 'change_order' => [4, 2], 'defence' => [4, 2]];
         $this->judgeScores($this->students['A'][2][0], $session, $high);
         $this->judgeScores($this->students['B'][2][0], $session, $high);
+        $this->decide($session);
         $this->actingAsApi($this->leader)->postJson($this->url("sessions/{$session->id}/announce"))->assertJsonPath('data.result.winner', 'A');
 
         $hires = $this->url("sessions/{$session->id}/hires");
@@ -415,6 +470,7 @@ class TenderApiTest extends ApiTestCase
         $same = ['intro' => [4, 3], 'plant_3d' => [3, 3], 'compliance' => [3, 3], 'change_order' => [3, 3], 'defence' => [3, 3]];
         $this->judgeScores($this->students['A'][2][0], $session, $same);
         $this->judgeScores($this->students['B'][2][0], $session, $same);
+        $this->decide($session);
         $this->actingAsApi($this->leader)->postJson($this->url("sessions/{$session->id}/announce"))->assertOk();
 
         $student = $this->students['B'][1][1];

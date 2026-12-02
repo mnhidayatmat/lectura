@@ -330,8 +330,11 @@ Custom config in `config/lectura.php` covers: tenant resolution, AI providers (C
   the API, `back()->with('error')` on the web). The scoring table is `TenderCriteria` (Section 6 of the
   guide); `TenderCompiler` is the Compile Sheet: (J1 + J2) ÷ 8 × max, a flag at 2+ levels apart or judge
   totals more than 10 apart (which opens every row to the one reconcile round), tie-break compliance →
-  defence → Change Order → sudden death recorded by the Leader. The announcement snapshots the sheet into
-  `result`. `TenderPresenter` decides visibility: a Judge never sees the other card, the Leader sees levels
+  defence → Change Order. The sheet's winner is only advice: the lecturer decides every session's winner
+  on the web session page while it is `compiled` (`TenderFlow::decideWinner` → `decided_winner`, cleared by
+  a reconcile round or an unlocked card), and the Leader's announce is refused until then and publishes that
+  choice (`tie_break` = `lecturer` when it differs from the marks or they are level; no sudden death). The
+  announcement snapshots the sheet into `result`. `TenderPresenter` decides visibility: a Judge never sees the other card, the Leader sees levels
   only once every card is in and never the retrenched name, nobody sees individual rankings
 - Students play in Lectura Go (`live/tender/…`, contract in `docs/mobile-api/live.md` → Piping Design
   Tender). Lecturers use the web at `/courses/{course}/tender` (`Tenant\Tender\TenderGameController`,
