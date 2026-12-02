@@ -81,7 +81,7 @@ class TenderPresenter
             'is_grand_final' => $session->isGrandFinal(),
             'first_company' => $session->first_company,
             'change_order_note' => $session->change_order_note,
-            'rules' => $game->rules()->toArray(),
+            'rules' => ['judge_slots' => $session->judgeSlots()] + $game->rules()->toArray(),
             'scoring_started_at' => $session->scoring_started_at?->toIso8601String(),
             'reconcile_started_at' => $session->reconcile_started_at?->toIso8601String(),
             'announced_at' => $session->announced_at?->toIso8601String(),

@@ -680,9 +680,11 @@ marked. `ophir` (BTG2663 Ophir Offshore Tender) differs in:
   (`[{label: Excellent|Good|Fair|Poor, min, max}]`, best first). A company's mark is the average of the
   Judges' marks; a row is flagged when the highest and lowest Judge differ by 20% of the criterion or more;
   Judge totals more than 10 apart (highest to lowest) flag as in Piping. Tie-break on the sheet: `compliance`, `defence`, `technical`; the lecturer decides the winner either way.
-- **Judges:** four slots, two per company: `rules.judge_slots` is `{"1": "A", "2": "B", "3": "A", "4": "B"}`
-  (Piping sends `{"1": "A", "2": "B"}`). A student holds one slot only, so a student judging one slot is left
-  out of the other slots' `eligible_judges`. Scoring compiles once every assigned Judge has submitted.
+- **Judges:** one per company, as in Piping: `rules.judge_slots` is `{"1": "A", "2": "B"}` (since 2 Dec 2026;
+  before that Ophir had four slots, two per company). A session that already used slots 3 and 4 keeps them in
+  its own `rules.judge_slots` and sheet, so its cards still show. A student holds one slot only, so a student
+  judging one slot is left out of the other slots' `eligible_judges`. Scoring compiles once every assigned
+  Judge has submitted.
 - **Sessions:** S1–S6 and GF on weeks 5–11. Student Judges score the Grand Final too (no staff slots).
 - **Retrenchment:** after S1–S6 the losing MD names **two** students, one call at a time
   (`retrenchment_task.remaining` counts down); no group goes to zero and no company below 9, so a company one

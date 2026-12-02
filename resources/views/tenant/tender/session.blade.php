@@ -2,7 +2,7 @@
     @php($tenantSlug = app('current_tenant')->slug)
     @php($criteria = $session->criteria())
     @php($active = $judges->whereNull('replaced_at')->keyBy('slot'))
-    @php($slots = $game->rules()->judgeSlots())
+    @php($slots = $session->judgeSlots())
     @php($live = in_array($session->status, ['setup', 'scoring', 'compiled', 'reconcile'], true))
 
     <x-slot name="header">

@@ -319,7 +319,8 @@ class TenderGameController extends Controller
 
         return response()->streamDownload(function () use ($sessions, $game) {
             $out = fopen('php://output', 'w');
-            $slots = array_keys($game->rules()->judgeSlots());
+            $slots = $sessions->flatMap(fn (TenderSession $s) => array_keys($s->judgeSlots()))
+                ->merge(array_keys($game->rules()->judgeSlots()))->unique()->sort()->values()->all();
             fputcsv($out, ['Session', 'Criterion', 'Applies to', 'Company', ...array_map(fn ($s) => 'Judge '.$s, $slots), 'Average', 'Session marks', 'Max']);
 
             foreach ($sessions as $session) {

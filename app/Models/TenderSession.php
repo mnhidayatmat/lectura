@@ -87,6 +87,23 @@ class TenderSession extends Model
         return $this->game->rules()->criteria($this->code);
     }
 
+    /**
+     * The ruleset's Judge slots plus any slot this session already used, so a
+     * session judged under an older rule keeps showing every card.
+     *
+     * @return array<int, string>
+     */
+    public function judgeSlots(): array
+    {
+        $slots = $this->game->rules()->judgeSlots();
+        foreach ($this->judges as $judge) {
+            $slots[$judge->slot] ??= $judge->company ?? ($judge->slot % 2 === 1 ? 'A' : 'B');
+        }
+        ksort($slots);
+
+        return $slots;
+    }
+
     public function retrenches(): bool
     {
         return in_array($this->code, $this->game->rules()->retrenchingSessions(), true);

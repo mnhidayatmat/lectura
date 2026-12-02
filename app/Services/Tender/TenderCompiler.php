@@ -43,6 +43,7 @@ class TenderCompiler
         $judgeTotals = ['A' => [], 'B' => []];
         $flagCount = 0;
         $rules = $session->game->rules();
+        $slots = $session->judgeSlots();
 
         foreach ($session->criteria() as $key => $max) {
             $row = ['key' => $key, 'label' => $rules->label($key), 'max' => $max];
@@ -67,7 +68,7 @@ class TenderCompiler
                     'j1' => $levels[1] ?? null,
                     'j2' => $levels[2] ?? null,
                     'judges' => array_map(fn ($slot) => $levels[$slot] ?? null, array_combine(
-                        array_keys($rules->judgeSlots()), array_keys($rules->judgeSlots()),
+                        array_keys($slots), array_keys($slots),
                     )),
                     'mark' => round($mark, 2),
                     'flag' => $flag,

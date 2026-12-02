@@ -130,14 +130,15 @@ final class TenderRules
     }
 
     /**
-     * Judge slots and the company each Judge comes from. Piping has one Judge per
-     * company; Ophir two, alternating so slots 1 and 2 still mean A and B.
+     * Judge slots and the company each Judge comes from: one Judge per company in
+     * both rulesets (Ophir had two each until 2 Dec 2026; TenderSession::judgeSlots()
+     * keeps the slots a session already used).
      *
      * @return array<int, string>
      */
     public function judgeSlots(): array
     {
-        return $this->isOphir() ? [1 => 'A', 2 => 'B', 3 => 'A', 4 => 'B'] : [1 => 'A', 2 => 'B'];
+        return [1 => 'A', 2 => 'B'];
     }
 
     /** A company is never retrenched below this. */
